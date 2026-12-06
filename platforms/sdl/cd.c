@@ -15,6 +15,22 @@ const char *cd_root(void)
 {
 	return root;
 }
+#if defined(__ORBIS__)
+/* El candidato vale si trae FONT.BIN (el primer archivo que abre el arranque, engine/app/main.c:2816).
+ * path es el directorio del candidato; el nombre del centinela se añade aqui y solo aqui (T-1010). */
+static int ps4_data_dir_exists(const char *path)
+{
+	char probe[600];
+	FILE *f;
+	if (snprintf(probe, sizeof(probe), "%s/FONT.BIN", path) >= (int)sizeof(probe))
+		return 0;
+	f = fopen(probe, "rb");
+	if (!f)
+		return 0;
+	fclose(f);
+	return 1;
+}
+#endif
 #if defined(_EE)
 #include <kernel.h>
 #include <iopcontrol.h>
@@ -119,6 +135,15 @@ int cd_init(void)
 		snprintf(root, sizeof(root), "%s", p);
 		return 1;
 	}
+#if defined(__ORBIS__)
+	/* Instalado limpio, los datos van dentro del FPKG (/app0/data, solo lectura); en desarrollo
+	 * (FTP, shadPS4), en /data/snoot. Sin candidatos con FONT.BIN se conserva el valor compilado. */
+	{
+		char data[512];
+		if (ps4_find_data_dir_with(data, sizeof(data), ps4_data_dir_exists))
+			snprintf(root, sizeof(root), "%s", data);
+	}
+#endif
 	if (SDL_TARGET_FIND_GAME_BASE(base, sizeof(base)))
 		snprintf(root, sizeof(root), "%s/DATA", base);
 #ifdef VN_TRACE

@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from tools.snoot_source.config import GAME
+from tools.snoot_source.config import GAME, PROFILE
 LANG = "es"
 FULL = (1920, 1080)
 
@@ -126,14 +126,26 @@ def render(recipe):
         return canvas
     if op == "composite":
         size = tuple(int(v) for v in recipe["size"])
-        canvas = Image.new("RGBA", size, (0, 0, 0, 0))
-        for layer in recipe["layers"]:
-            x, y = layer["pos"]
-            paste(canvas, render(layer["src"]), x, y)
+        layers = [(layer["pos"], render(layer["src"])) for layer in recipe["layers"]]
+        if PROFILE.name in ("vita", "ps2", "ps3", "ps4", "ps5"):
+            # Ren'Py no recorta los hijos al tamaño declarado: si lo hiciéramos, un crop posterior
+            # sobre la zona real caería fuera y saldría negro (móvil en 3.showing-up:1333).
+            # PSP conserva su salida terminada y su límite de recursos (T-1118).
+            width = max([size[0]] + [int(round(x)) + img.width for (x, y), img in layers])
+            height = max([size[1]] + [int(round(y)) + img.height for (x, y), img in layers])
+        else:
+            width, height = size
+        canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        for (x, y), img in layers:
+            paste(canvas, img, x, y)
+        if recipe.get("viewport"):
+            # Ventana visible declarada (p. ej. tiras textscroll): recorta el lienzo a lo que
+            # Ren'Py muestra, en todos los perfiles (T-1011).
+            vx, vy, vw, vh = (int(v) for v in recipe["viewport"])
+            canvas = canvas.crop((vx, vy, vx + vw, vy + vh))
         return canvas
     if op == "stack":
-        base = render(recipe["layers"][0]["src"])
-        canvas = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        layers = []
         for layer in recipe["layers"]:
             img = render(layer["src"])
             if layer.get("rotate"):
@@ -143,7 +155,18 @@ def render(recipe):
                 padded = Image.new("RGBA", (side, side), (0, 0, 0, 0))
                 padded.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
                 img = padded.rotate(-layer["rotate"], resample=Image.BICUBIC, expand=False)
-            x, y = layer.get("pos") or (0, 0)
+            layers.append((layer.get("pos") or (0, 0), img))
+        base = layers[0][1]
+        if PROFILE.name in ("ps3", "ps4", "ps5"):
+            # Ren'Py no recorta los hijos al lienzo de la primera capa: el lienzo crece hasta
+            # cubrirlos (igual que `composite` en HD); si no, el yalign se calcula sobre un
+            # alto menor y el conjunto sale corrido (movil en x7-naomi-tribulations:20).
+            width = max([base.width] + [int(round(x)) + img.width for (x, y), img in layers])
+            height = max([base.height] + [int(round(y)) + img.height for (x, y), img in layers])
+        else:
+            width, height = base.size
+        canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        for (x, y), img in layers:
             paste(canvas, img, x, y)
         return canvas
     if op == "flip":
@@ -200,6 +223,10 @@ def effect(recipe):
         return matrix_apply(img, str(args[0]))
     if name == "Transform":
         xs, ys, fit, zoom = kwargs.get("xsize"), kwargs.get("ysize"), kwargs.get("fit"), kwargs.get("zoom")
+        if kwargs.get("crop"):
+            # Ren'Py crops the child before sizing it (fangtalkingwithtrish shows only the top of fanglookback).
+            x, y, w, h = (int(v) for v in kwargs["crop"])
+            img = img.crop((x, y, x + w, y + h))
         if kwargs.get("blur"):
             # blur de Ren'Py en pixeles; desviacion de la gaussiana aproximada a la mitad
             img = img.filter(ImageFilter.GaussianBlur(float(kwargs["blur"]) / 2))
@@ -231,8 +258,11 @@ def expand(table, recipe, depth=0):
     if op == "slideshow":
         return sub(table.recipes[tuple(recipe["frames"][0])])
     if op == "composite":
-        return {"op": "composite", "size": recipe["size"],
-                "layers": [{"pos": l["pos"], "src": sub(l["src"])} for l in recipe["layers"]]}
+        out = {"op": "composite", "size": recipe["size"],
+               "layers": [{"pos": l["pos"], "src": sub(l["src"])} for l in recipe["layers"]]}
+        if "viewport" in recipe:
+            out["viewport"] = recipe["viewport"]
+        return out
     if op == "layered":
         layers = []
         for l in recipe["layers"]:

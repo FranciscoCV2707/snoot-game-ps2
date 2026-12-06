@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-SIZES = {"psp": (480, 272), "ps2": (640, 448), "vita": (960, 544)}
+SIZES = {"psp": (480, 272), "ps2": (640, 448), "vita": (960, 544), "ps3": (1280, 720)}
 HEADER = "<4sBBHHHHHH4BH"
 MAIN = ("Start", "Continue", "Bonus Chapters", "Gallery", "Options")
 

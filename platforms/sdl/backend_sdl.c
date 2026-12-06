@@ -108,11 +108,17 @@ static void font_upload(const uint8_t *src, int w, int h)
 	sdl_set_font(t);
 #endif
 }
+static int text_alpha = 255;
+
+void img_text_alpha(int alpha)
+{
+	text_alpha = alpha < 0 ? 0 : alpha > 255 ? 255 : alpha;
+}
 static void draw_glyph(int l, int x, int y, int u, int v, int w, int h, int r, int g, int b)
 {
 	SDL_Texture *t = sdl_font_texture();
 	if (t)
-		sdl_draw_texture(t, l, x, y, w, h, u, v, w, h, r * 2, g * 2, b * 2, 1, 0, 64, 0, 0, 255);
+		sdl_draw_texture(t, l, x, y, w, h, u, v, w, h, r * 2, g * 2, b * 2, 1, 0, 64, 0, 0, text_alpha);
 	else
 		video_rect(l, x, y, w, h, r, g, b, 0);
 }

@@ -91,7 +91,7 @@ def makefile(sources: list[str], trace: bool) -> str:
     flags += " -DSCREEN_W=640 -DSCREEN_H=448 -DVIEW_Y=44 -DVIEW_H=360 -DVN_PS2_NATIVE_MENU"
     # Cache de imagenes: hasta 48 entradas y 6 MiB de texturas (cota de img_memory_bound); pasado eso se desaloja lo que no
     # esta en pantalla. Con 16 entradas fijas, una animacion de mas cuadros (la cola de Fang: 38) releia cada uno.
-    flags += " -DSDL_TARGET_RES_CACHE=48 -DSDL_TARGET_RES_BYTES=6291456u -DSDL_TARGET_RES_SOFT_BYTES"
+    flags += " -DSDL_TARGET_RES_CACHE=48 -DSDL_TARGET_RES_BYTES=8388608u -DSDL_TARGET_RES_SOFT_BYTES"
     flags += " -DVN_NATIVE_AUDIO"
     # -iquote: nuestros "input.h" y compania antes que los del SDK (ps2sdk trae su propio input.h en ee/include)
     includes = " ".join(f"-iquote /src/{path}" for path in INCLUDE_DIRS)
@@ -118,7 +118,10 @@ def build(trace: bool = False, rebuild_data: bool = False) -> Path:
     prepare_sources(out, trace)
     command = [
         "docker", "run", "--rm", "-v", f"{ROOT.as_posix()}:/src", "-w", "/src/build/ps2/src",
-        IMAGE, "sh", "-c", "apk add --no-cache make >/tmp/apk.log 2>&1 && make",
+        # The Alpine mirror sometimes answers "no such package" once; retry before giving up.
+        IMAGE, "sh", "-c",
+        "for i in 1 2 3 4 5; do apk add --no-cache make >/tmp/apk.log 2>&1 && break; sleep 2; done;"
+        " command -v make >/dev/null || { cat /tmp/apk.log; exit 1; }; make",
     ]
     subprocess.run(command, cwd=ROOT, check=True)
     return out / "snoot.elf"
