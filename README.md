@@ -63,12 +63,12 @@ Descarga los archivos de la sección **[Releases](https://github.com/FranciscoCV
 **Memoria USB (FreeMcBoot):**
 
 1. Formatea una memoria USB en FAT32.
-2. Extrae `SnootGame-PS2-USB-v1.0.0.zip` y copia la carpeta `SNOOT` a la raíz de la memoria.
+2. Extrae `SnootGame-PS2-USB-v1.1.0.zip` y copia la carpeta `SNOOT` a la raíz de la memoria.
 3. En la PS2, abre uLaunchELF y ejecuta `mass:/SNOOT/snoot.elf`.
 
 **ISO (OPL o disco):**
 
-- Con Open PS2 Loader, copia `SnootGame-PS2-v1.0.0.iso` a la carpeta `DVD` de tu USB o disco duro.
+- Con Open PS2 Loader, copia `SnootGame-PS2-v1.1.0.iso` a la carpeta `DVD` de tu USB o disco duro.
 - En PCSX2, abre la ISO desde **Sistema → Iniciar archivo**. También puede grabarse en un DVD para consolas que ejecuten discos sin licencia.
 
 Para guardar partidas hace falta una Memory Card formateada en la ranura 1.
